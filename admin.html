@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel da loja</title>
+<style>*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4efe6;color:#2A1A14}.w{max-width:1100px;margin:0 auto;padding:16px}
+h1,h2{font-family:Georgia,serif}button,.b{background:#0E3A2C;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}button.r{background:#A5121D}button.l{background:#fff;color:#0E3A2C;border:1.5px solid #0E3A2C}
+input,textarea{padding:9px;border:1.5px solid #cdbf9f;border-radius:8px;font:inherit;width:100%}label{display:block;font-weight:600;margin:10px 0 3px}
+.card{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 2px 8px rgba(0,0,0,.06)}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:8px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+.s{padding:2px 9px;border-radius:99px;font-size:13px;font-weight:700}.pago{background:#d6f5e3}.pendente{background:#fff0c2}.recusado,.cancelado{background:#fadada}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.sr{display:grid;grid-template-columns:1fr 1fr 90px;gap:8px;align-items:center;margin:6px 0}.hide{display:none}.tabs button{margin-right:6px}</style></head>
+<body><div class="w">
+<div id="login" class="card" style="max-width:360px;margin:15vh auto"><h2>Painel da loja</h2><label>Senha<input id="pw" type="password"></label><p id="le" style="color:#A5121D"></p><button id="lb">Entrar</button></div>
+<div id="app" class="hide">
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>Painel da loja</h1><button class="l" id="out">Sair</button></div>
+<div id="sum" class="g"></div>
+<div class="card"><h2>Pedidos</h2><div class="tw"><table><thead><tr><th>#</th><th>Data</th><th>Cliente</th><th>Item</th><th>Total</th><th>Pagto</th><th>Status</th><th>Link</th><th></th></tr></thead><tbody id="ob"></tbody></table></div></div>
+<div class="card"><h2>Gerar link de pagamento</h2><div class="g"><div><label>Nome<input id="gn"></label></div><div><label>Telefone<input id="gp"></label></div><div><label>Tamanho<input id="gs" placeholder="1,8 m"></label></div><div><label>Quantidade<input id="gq" type="number" value="1" min="1"></label></div></div><p id="gm"></p><button id="gb">Gerar link</button></div>
+<div class="card"><h2>Produto e configurações</h2><div class="g"><div><label>Nome do produto<input id="cn"></label></div><div><label>Preço (R$)<input id="cpr" type="number" step="0.01"></label></div><div><label>WhatsApp (com 55 + DDD, só números)<input id="cw" placeholder="5511999999999"></label></div></div>
+<label>Texto de entrega<textarea id="cd" rows="2"></textarea></label><h3>Tamanhos <small>(estoque vazio = sem controle)</small></h3><div id="cs"></div><button class="l" id="as">+ tamanho</button> <button id="sc">Salvar</button> <span id="cm"></span></div>
+</div></div>
+<script>
+const $=s=>document.querySelector(s),brl=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let T=sessionStorage.getItem('t'),O=[];
+const api=async(p,o={})=>{const r=await fetch('/api/admin'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:o.body?JSON.stringify(o.body):undefined});const j=await r.json().catch(()=>({}));if(r.status===401){sessionStorage.removeItem('t');location.reload()}if(!r.ok)throw new Error(j.error||'Erro');return j};
+$('#lb').onclick=async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('#pw').value})}),j=await r.json();if(!r.ok){$('#le').textContent=j.error;return}T=j.token;sessionStorage.setItem('t',T);start()};
+$('#pw').onkeydown=e=>e.key==='Enter'&&$('#lb').click();$('#out').onclick=()=>{sessionStorage.removeItem('t');location.reload()};
+async function start(){if(!T)return;$('#login').classList.add('hide');$('#app').classList.remove('hide');await orders();const c=await api('/config');$('#cn').value=c.name;$('#cpr').value=c.price;$('#cw').value=c.whatsapp;$('#cd').value=c.delivery;sizes(c.sizes)}
+async function orders(){O=await api('/orders');const n=s=>O.filter(o=>o.status===s);
+$('#sum').innerHTML=[['Pagos',n('pago')],['Pendentes',n('pendente')],['Recusados/cancelados',[...n('recusado'),...n('cancelado')]]].map(([t,l])=>`<div class="card" style="margin:0"><b>${t}</b><div style="font-size:28px;font-weight:800">${l.length}</div>${brl(l.reduce((a,o)=>a+o.total,0))}</div>`).join('');
+$('#ob').innerHTML=O.map(o=>`<tr><td>${o.id}</td><td>${esc(o.created)}</td><td>${esc(o.name)}<br>${esc(o.phone)}${o.email?'<br>'+esc(o.email):''}${o.address?'<br><small>'+esc(o.address)+'</small>':''}</td><td>${o.qty}× ${esc(o.size)}</td><td>${brl(o.total)}</td><td>${esc(o.method||'-')}</td><td><span class="s ${esc(o.status)}">${esc(o.status)}</span></td><td>${o.link?`<button class="l" data-c="${o.id}">Copiar</button>`:''}</td><td><button class="l" data-r="${o.id}">Atualizar</button> ${o.status!=='pago'&&o.status!=='cancelado'?`<button class="r" data-x="${o.id}">Cancelar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9">Nenhum pedido ainda.</td></tr>'}
+$('#ob').onclick=async e=>{const b=e.target,d=b.dataset;if(d.c){const o=O.find(x=>x.id==d.c);await navigator.clipboard.writeText(o.link);b.textContent='Copiado!'}
+if(d.r){await api('/orders/'+d.r+'/refresh',{method:'POST'});orders()}if(d.x&&confirm('Cancelar este pedido?')){await api('/orders/'+d.x+'/cancel',{method:'POST'});orders()}};
+$('#gb').onclick=async()=>{try{const j=await api('/orders',{method:'POST',body:{name:$('#gn').value,phone:$('#gp').value,size:$('#gs').value,qty:$('#gq').value}});
+$('#gm').innerHTML=`Pedido #${j.id}: <input readonly value="${esc(j.link)}" onclick="this.select()"><br><a class="b" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Link para pagar seu pedido #'+j.id+' ('+brl(j.total)+'): '+j.link)}">Enviar no WhatsApp</a>`;orders()}catch(e){$('#gm').textContent=e.message}};
+function sizes(a){$('#cs').innerHTML=a.map(s=>`<div class="sr"><input value="${esc(s.label)}" data-k="label"><input type="number" min="0" placeholder="Estoque" value="${s.stock??''}" data-k="stock"><label style="margin:0"><input type="checkbox" style="width:auto" data-k="active" ${s.active?'checked':''}> ativo</label></div>`).join('')}
+$('#as').onclick=()=>{const a=rd();a.push({label:'',stock:null,active:true});sizes(a)};
+const rd=()=>[...document.querySelectorAll('#cs .sr')].map(r=>({label:r.querySelector('[data-k=label]').value.trim(),stock:r.querySelector('[data-k=stock]').value,active:r.querySelector('[data-k=active]').checked})).filter(s=>s.label);
+$('#sc').onclick=async()=>{try{await api('/config',{method:'PUT',body:{name:$('#cn').value,price:$('#cpr').value,whatsapp:$('#cw').value,delivery:$('#cd').value,sizes:rd()}});$('#cm').textContent='Salvo!'}catch(e){$('#cm').textContent=e.message}};
+start();
+</script></body></html>

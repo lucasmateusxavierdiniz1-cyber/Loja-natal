@@ -1,0 +1,17 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Status do pedido</title>
+<style>body{margin:0;font:17px/1.55 system-ui,sans-serif;background:#FFF8EC;color:#2A1A14;display:grid;place-items:center;min-height:100vh;padding:20px}
+main{max-width:460px;background:#fff;border-radius:16px;padding:32px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.12)}h1{font:900 30px Georgia,serif;margin:12px 0}
+.i{font-size:56px}.btn{display:inline-block;margin-top:16px;background:#A5121D;color:#fff;text-decoration:none;font-weight:800;padding:14px 28px;border-radius:99px}.g{background:#0E3A2C}</style></head>
+<body><main id="m"><p>Consultando pedido…</p></main>
+<script>
+const c=new URLSearchParams(location.search).get('c'),m=document.getElementById('m');
+const V={pago:['✅','Pagamento aprovado!','Recebemos seu pagamento. Obrigado! Entraremos em contato para combinar a entrega.'],
+pendente:['⏳','Pagamento pendente','Estamos aguardando a confirmação. Se pagou com Pix, pode levar alguns instantes. Esta página atualiza sozinha.'],
+recusado:['❌','Pagamento recusado','O pagamento não foi aprovado. Você pode tentar novamente com outro cartão ou via Pix.'],
+cancelado:['⚪','Pedido cancelado','Este pedido foi cancelado.']};
+async function load(){try{const r=await fetch('/api/pedido/'+encodeURIComponent(c)),j=await r.json();if(!r.ok)throw 0;const v=V[j.status];
+m.innerHTML=`<div class="i">${v[0]}</div><h1>${v[1]}</h1><p>${v[2]}</p><p><b>Pedido #${j.id}</b><br>${j.qty}× Árvore Retrátil ${j.size}<br>Total: ${j.total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>`
++(j.link&&(j.status==='recusado'||j.status==='pendente')?`<a class="btn" href="${j.link}">Pagar agora</a><br>`:'')+'<a class="btn g" href="/">Voltar à loja</a>';
+if(j.status==='pendente')setTimeout(load,8000)}catch(e){m.innerHTML='<h1>Pedido não encontrado</h1><a class="btn g" href="/">Voltar à loja</a>'}}
+load();
+</script></body></html>
